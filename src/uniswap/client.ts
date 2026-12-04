@@ -88,10 +88,12 @@ export interface QuoteResponse {
   [k: string]: unknown;
 }
 
+// Response shape verified live (4 Dec 2026): /swap returns only the swap
+// transaction plus gas metadata — no quote echo, no routing field.
 export interface SwapResponse {
   swap: { to: string; data: string; value: string };
-  quote: QuoteResponse["quote"];
-  routing: string;
+  gasFee?: string;
+  requestId?: string;
   [k: string]: unknown;
 }
 
@@ -196,8 +198,18 @@ export class UniswapClient {
     return this.post<QuoteResponse>("/quote", body);
   }
 
-  /** POST /swap — returns the unsigned transaction. Never modify `data`. */
+  /** POST /swap — returns the unsigned transaction. Never modify `data`.
+   *  The endpoint takes the FULL quote response as its body (verified live
+   *  4 Dec 2026): wrapping it in { quote } fails validation with
+   *  '"quote" does not match any of the allowed types'. Null permit fields
+   *  must be omitted — with native-ETH input permitData is null and the API
+   *  rejects it with '"permitData" must be of type object'. (For ERC20 inputs
+   *  the caller must sign permitData first and pass the signature; RailGuard's
+   *  flows use native ETH input, where no permit exists.) */
   async swap(quote: QuoteResponse): Promise<SwapResponse> {
-    return this.post<SwapResponse>("/swap", { quote });
+    const body: Record<string, unknown> = { ...quote };
+    if (body.permitData == null) delete body.permitData;
+    if (body.permitTransaction == null) delete body.permitTransaction;
+    return this.post<SwapResponse>("/swap", body);
   }
 }

@@ -11,7 +11,7 @@
 //  6. slippage within bounds
 // Policy source: ENS text records on the agent's name (primary), local env
 // fallback (secondary). See policy/ens.ts for the ENS reader.
-import { UNIVERSAL_ROUTER } from "../config.js";
+import { UNIVERSAL_ROUTER_ALLOWLIST } from "../config.js";
 
 export interface Policy {
   maxTxUsd: number;
@@ -50,7 +50,9 @@ export function defaultPolicy(
     maxTxUsd,
     dailyCapUsd,
     allowedTokens: allowedTokens.map((a) => a.toLowerCase()),
-    allowedRouters: Object.values(UNIVERSAL_ROUTER).map((a) => a.toLowerCase()),
+    allowedRouters: Object.values(UNIVERSAL_ROUTER_ALLOWLIST)
+      .flat()
+      .map((a) => a.toLowerCase()),
     maxSlippageBps: 100, // 1%
     source: "local-fallback",
   };
