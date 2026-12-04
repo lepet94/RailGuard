@@ -135,7 +135,12 @@ for (const entry of D.entries.filter((e) => ["A", "B", "C"].includes(e.scenario)
 
 // --- ENS ------------------------------------------------------------------
 const ensStatus = document.getElementById("ens-status");
-const ensBadge = el("span", "badge pending", "REGISTRATION PENDING");
+const ensRegistered = D.ens.status === "registered";
+const ensBadge = el(
+  "span",
+  ensRegistered ? "badge executed" : "badge pending",
+  ensRegistered ? "REGISTERED" : "REGISTRATION PENDING"
+);
 ensStatus.append(ensBadge, document.createTextNode(` ${D.ens.statusNote}`));
 document.getElementById("ens-name").textContent = D.ens.name;
 
@@ -151,6 +156,7 @@ for (const [label, addr] of [
   ["Universal Resolver (ENSv2 entry point)", D.ens.contracts.universalResolver],
   ["ETHRegistry (ENSv2)", D.ens.contracts.ethRegistry],
   ["ETHRegistrar (ENSv2)", D.ens.contracts.ethRegistrar],
+  ...(D.ens.resolver ? [["Resolver for railguard.eth (ENSv2)", D.ens.resolver]] : []),
 ]) {
   const li = el("li");
   li.append(el("span", "sym", `${label}  `));

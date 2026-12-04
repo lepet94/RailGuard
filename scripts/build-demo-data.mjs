@@ -64,8 +64,11 @@ const recoveredExecutions = [
 
 // Policy + ENS state shown on the page. Values mirror src/config.ts and
 // src/ens/register.ts (policyTextRecords). ENS status verified on-chain
-// 2026-12-04: ETHRegistry.getStatus('railguard') = 0 (unregistered);
-// registration is in progress via sepolia.app.ens.domains.
+// 2026-12-04: railguard.eth is REGISTERED in ENSv2 on Sepolia (registered
+// via sepolia.app.ens.domains), resolver 0xB6355BB67361f4DD3e20Fb5C85508b33643b265E,
+// all four policy text records live, and an agent run with
+// AGENT_ENS_NAME=railguard.eth executed under the ENS-sourced policy
+// (audit intent-1796350588774, tx 0xc3cfb0a1a29c959c372d6166a42532a164086e5ea1d42cee14f663e9582fa66f).
 const demo = {
   generatedAt: new Date().toISOString(),
   chain: { name: "Ethereum Sepolia", id: 11155111 },
@@ -87,12 +90,16 @@ const demo = {
   },
   ens: {
     name: "railguard.eth",
-    status: "registration-pending",
+    status: "registered",
+    resolver: "0xB6355BB67361f4DD3e20Fb5C85508b33643b265E",
+    addressRecord: "0x089F1f94C77582DBcc427BE50A24b505c223937C",
     statusNote:
-      "Not yet registered in ENSv2 on Sepolia — verified on-chain 4 Dec 2026 " +
-      "(ETHRegistry status: unregistered, Universal Resolver finds no resolver). " +
-      "Registration is in progress via sepolia.app.ens.domains. Once it lands, the " +
-      "records below go live and the agent reads its policy from ENS on every run.",
+      "Registered in ENSv2 on Sepolia — verified on-chain 4 Dec 2026. The name's " +
+      "resolver is 0xB6355BB67361f4DD3e20Fb5C85508b33643b265E, its ETH address record " +
+      "points at the agent wallet, and the four policy records below are live. Proven " +
+      "end-to-end the same day: an agent run with AGENT_ENS_NAME=railguard.eth read " +
+      "its policy from ENS (audit entry policySource \"ENS railguard.eth\") and executed " +
+      "under it — tx 0xc3cfb0a1a29c959c372d6166a42532a164086e5ea1d42cee14f663e9582fa66f.",
     records: {
       "railguard.max_tx_usd": "50",
       "railguard.daily_cap_usd": "200",
