@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RailGuard — an AI agent wallet with on-chain safety rails</title>
+<meta name="description" content="RailGuard is an autonomous Ethereum agent that swaps via the Uniswap Trading API only after every transaction passes on-chain safety rails: simulation, exact-amount approvals, caps and allowlists published as ENS text records.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="mark">🛡️</p>
+    <h1>RailGuard</h1>
+    <p class="tagline">An autonomous Ethereum agent that swaps via the Uniswap Trading API — but only after <strong>every</strong> transaction passes on-chain safety rails.</p>
+    <p class="chips">
+      <span class="chip">Ethereum Sepolia</span>
+      <span class="chip">ETHGlobal Agentic Markets</span>
+      <span class="chip">Start from Scratch</span>
+    </p>
+    <p class="links">
+      <a href="https://github.com/lepet94/RailGuard">GitHub repository</a>
+      <a id="agent-link" href="#">Agent wallet on Etherscan</a>
+    </p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>The problem</h2>
+    <p>An AI agent holding a private key can drain a wallet in a single bad transaction — a malicious prompt, a buggy quote, an unlimited approval. RailGuard puts brakes between the agent and the chain: every intent must pass a rules engine, a pre-sign simulation, and a human-readable audit log before anything is signed. One failed check blocks the transaction. Nothing moves.</p>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Intent</strong> — the agent proposes a swap, e.g. “0.001 ETH → USDC”.</li>
+      <li><strong>Quote</strong> — the Uniswap Trading API returns a CLASSIC route. RailGuard forces <code>protocols: ["V2","V3","V4"]</code> and <code>permitAmount: "EXACT"</code>.</li>
+      <li><strong>Rules engine</strong> — six checks: router allowlist, token allowlist, per-transaction cap, daily cap, exact-approval-only, slippage limit.</li>
+      <li><strong>Simulation</strong> — the final transaction is dry-run with <code>eth_call</code> before signing. A revert blocks it.</li>
+      <li><strong>Audit log</strong> — a human-readable summary is written <em>before</em> signing, plus one JSON entry per intent: <code>EXECUTED</code> or <code>BLOCKED</code> + reason.</li>
+      <li><strong>Sign + broadcast</strong> — only if every check passed and simulation succeeded.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>The policy</h2>
+    <div class="grid" id="policy-cards"></div>
+    <h3>Token allowlist</h3>
+    <ul class="addr-list" id="token-list"></ul>
+    <h3>Router allowlist <span class="muted">(the only contracts the agent may call)</span></h3>
+    <ul class="addr-list" id="router-list"></ul>
+    <p class="note">Approvals deserve a special callout: the Uniswap API's own <code>/check_approval</code> answered our test with an <strong>unlimited uint256-max allowance</strong>. RailGuard refuses those categorically — exact-amount approvals only. See <a href="https://github.com/lepet94/RailGuard/blob/main/FEEDBACK.md">FEEDBACK.md</a>.</p>
+  </section>
+
+  <section>
+    <h2>Live demo — Sepolia, real transactions</h2>
+    <p>Three scenarios, run for real on 4 Dec 2026. Scenario A executed twice; B and C were blocked by the policy engine before anything was signed.</p>
+    <div id="scenarios"></div>
+  </section>
+
+  <section>
+    <h2>ENS as agent policy registry</h2>
+    <div id="ens-status" class="banner"></div>
+    <p>The agent's identity is the ENS name <code id="ens-name"></code>. Its policy is published on-chain as text records on that name, and the agent reads them on every run (<code>src/policy/ens.ts</code>). Change a text record and the agent's behaviour changes — no redeploy, no restart. Anyone can verify the policy on-chain.</p>
+    <p>Sepolia has migrated to <strong>ENSv2</strong>: names live in the v2 registry hierarchy and are invisible to the legacy v1 registry. RailGuard reads them through the ENSv2 Universal Resolver (ENSIP-10 <code>findResolver</code> / <code>resolve</code>), verified live against the official deployment. Check it yourself with <code>npm run ens:check</code>.</p>
+    <h3>Policy records</h3>
+    <div id="ens-records"></div>
+    <h3>ENSv2 contracts used (Sepolia)</h3>
+    <ul class="addr-list" id="ens-contracts"></ul>
+  </section>
+
+  <section>
+    <h2>Audit log — every intent, as recorded</h2>
+    <p>One entry per intent, written before signing. This is the complete log from the demo runs, including an early development run that was blocked by an API integration error — an audit trail does not edit history.</p>
+    <div id="audit-log"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>RailGuard — built for ETHGlobal Agentic Markets (Dec 2026). Testnet only: the agent wallet holds Sepolia ETH and test USDC, never real funds. MIT license.</p>
+    <p class="muted" id="generated"></p>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

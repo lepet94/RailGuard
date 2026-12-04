@@ -37,6 +37,12 @@ The agent's identity is an ENS name (Sepolia). Its policy is published on-chain 
 
 The agent reads its policy from ENS every run (`src/policy/ens.ts`). Change a text record and the agent's behaviour changes — no redeploy, no restart. Anyone can verify the policy on-chain.
 
+Sepolia has migrated to **ENSv2** (the legacy v1 registrar controllers are decommissioned on-chain). On Sepolia the reader resolves through the ENSv2 Universal Resolver (ENSIP-10 `findResolver`/`resolve` against the v2 registry hierarchy); other chains keep the ENSv1 path. Registration on Sepolia happens via [sepolia.app.ens.domains](https://sepolia.app.ens.domains). Verify a name's status, resolver and records any time with:
+
+```bash
+npm run ens:check -- railguard.eth
+```
+
 ## Demo scenarios (Sepolia, chain 11155111)
 
 | Scenario | Command | Expected |
@@ -46,6 +52,10 @@ The agent reads its policy from ENS every run (`src/policy/ens.ts`). Change a te
 | C — unlimited approval | `npm run demo:c` | `exact-approval-only` FAILS → BLOCKED (offline, no key needed) |
 
 Quote-only liquidity check (no signing): `npm run quote [USDC|WETH] [amountEth]`
+
+## Live demo page
+
+A static rendering of the policy, the demo scenarios and the full audit log lives in [`docs/`](./docs) (GitHub Pages source: enable *Settings → Pages → Deploy from a branch → `main` / `docs`*). It is generated from the real audit logs — regenerate after new runs with `npm run demo:data`.
 
 ## Setup
 
