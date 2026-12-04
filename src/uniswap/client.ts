@@ -4,9 +4,47 @@
 // Auth: x-api-key header. Every request here forces protocols V2/V3/V4 so
 // routing is always CLASSIC (no UniswapX DUTCH orders on testnet) and
 // permitAmount EXACT (never FULL / unlimited) — see policy engine.
-import { uniswapApiKeyOrThrow, type RailGuardConfig } from "../config.js";
+//
+// Transports:
+//  - If UNISWAP_API_KEY is set in env, calls go direct via fetch.
+//  - Otherwise calls shell out to the Secure Vault bridge
+//    (~/workspace/custom-connectors/custom.uniswap/bin/uniswap_api.py), which
+//    attaches the vault-held key through the dynamic_credentials surrogate.
+//    The key itself never enters this process, a file, or a log.
+import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { RailGuardConfig } from "../config.js";
 
 const BASE = "https://trade-api.gateway.uniswap.org/v1";
+
+/** Run the vault bridge: JSON body in on stdin, raw JSON out on stdout. */
+function runBridge(endpoint: string, body: Record<string, unknown>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      "python3",
+      [bridgePath(), endpoint],
+      { timeout: 90_000, maxBuffer: 16 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          const e = new Error(stderr?.trim() || err.message) as Error & { stderr?: string };
+          e.stderr = stderr;
+          reject(e);
+        } else {
+          resolve(stdout);
+        }
+      }
+    );
+    child.stdin?.end(JSON.stringify(body));
+  });
+}
+
+function bridgePath(): string {
+  return (
+    process.env.UNISWAP_BRIDGE_PATH ??
+    join(homedir(), "workspace/custom-connectors/custom.uniswap/bin/uniswap_api.py")
+  );
+}
 
 export interface QuoteRequest {
   tokenIn: string;
@@ -20,15 +58,32 @@ export interface QuoteRequest {
   slippageTolerance?: number;
 }
 
+export interface QuoteLeg {
+  amount: string;
+  token: string;
+  [k: string]: unknown;
+}
+
+export interface QuoteOutputLeg extends QuoteLeg {
+  recipient?: string;
+  minimumAmount?: string;
+}
+
+// Response shape verified live against the Trading API (4 Dec 2026):
+// amounts live at quote.input.amount / quote.output.amount. There is NO
+// quote.amountOut field and NO top-level permitAmount in the response —
+// permitAmount EXACT is a request-side setting only (see quote() below).
 export interface QuoteResponse {
   quote: {
-    amountOut: string;
+    input: QuoteLeg;
+    output: QuoteOutputLeg;
     gasFeeUSD?: string;
     routeString?: string;
+    slippage?: number;
+    [k: string]: unknown;
   };
   routing: "CLASSIC" | "WRAP" | "UNWRAP" | "BRIDGE" | string;
   permitData?: unknown;
-  permitAmount?: string;
   swapper?: string;
   [k: string]: unknown;
 }
@@ -41,18 +96,23 @@ export interface SwapResponse {
 }
 
 export class UniswapClient {
-  private readonly apiKey: string;
+  private readonly apiKey: string | null;
 
   constructor(cfg: RailGuardConfig) {
-    this.apiKey = uniswapApiKeyOrThrow(cfg);
+    // Null is fine: the bridge transport is used instead of direct fetch.
+    this.apiKey = cfg.uniswapApiKey;
   }
 
   private async post<T>(path: string, body: Record<string, unknown>): Promise<T> {
+    return this.apiKey ? this.postDirect<T>(path, body) : this.postViaBridge<T>(path, body);
+  }
+
+  private async postDirect<T>(path: string, body: Record<string, unknown>): Promise<T> {
     const res = await fetch(`${BASE}${path}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": this.apiKey,
+        "x-api-key": this.apiKey as string,
         // Agent attribution header (official uniswap-ai skill).
         "x-agent-info": "railguard/1.0.0",
         "x-universal-router-version": "2.0",
@@ -76,6 +136,29 @@ export class UniswapClient {
     return json as T;
   }
 
+  private async postViaBridge<T>(path: string, body: Record<string, unknown>): Promise<T> {
+    const endpoint = path.replace(/^\//, "");
+    let stdout: string;
+    try {
+      stdout = await runBridge(endpoint, body);
+    } catch (e) {
+      const err = e as { stderr?: string; message?: string };
+      let detail = err.stderr?.trim() ?? err.message ?? "unknown bridge error";
+      try {
+        const parsed = JSON.parse(detail) as { error?: string; detail?: string };
+        detail = `${parsed.error ?? "bridge error"}: ${(parsed.detail ?? "").slice(0, 300)}`;
+      } catch {
+        detail = detail.slice(0, 300);
+      }
+      throw new Error(`Uniswap API ${path} via bridge failed: ${detail}`);
+    }
+    try {
+      return JSON.parse(stdout) as T;
+    } catch {
+      throw new Error(`Uniswap API ${path} via bridge returned non-JSON: ${stdout.slice(0, 200)}`);
+    }
+  }
+
   /** POST /check_approval — returns an approval tx if one is needed. */
   async checkApproval(req: {
     token: string;
@@ -88,6 +171,9 @@ export class UniswapClient {
       token: req.token,
       amount: req.amount,
       walletAddress: req.walletAddress,
+      // The API rejects the call without a top-level chainId (verified live
+      // 4 Dec 2026: HTTP 400 "chainId is required").
+      chainId: req.tokenChainId,
       tokenChainId: req.tokenChainId,
       spender: req.spender,
     });

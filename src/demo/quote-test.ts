@@ -1,7 +1,9 @@
 // RailGuard — Day 1 liquidity check.
 // Quotes a tiny swap on Sepolia via the Uniswap Trading API and reports
 // whether a CLASSIC route exists. No signing, no broadcast.
-// Usage: UNISWAP_API_KEY=... npx tsx src/demo/quote-test.ts [tokenOut] [amountEth]
+// Usage: npx tsx src/demo/quote-test.ts [tokenOut] [amountEth]
+// Auth: UNISWAP_API_KEY from env when set; otherwise the client falls back
+// to the Secure Vault bridge (the key itself never leaves the vault).
 import { ethers } from "ethers";
 import { loadConfig, TOKENS_SEPOLIA } from "../config.js";
 import { UniswapClient } from "../uniswap/client.js";
@@ -10,6 +12,8 @@ const TOKEN_OUT: Record<string, string> = {
   WETH: TOKENS_SEPOLIA.WETH,
   USDC: TOKENS_SEPOLIA.USDC,
 };
+
+const DECIMALS: Record<string, number> = { WETH: 18, USDC: 6 };
 
 async function main() {
   const cfg = loadConfig();
@@ -29,11 +33,14 @@ async function main() {
     amount,
     swapper: wallet.address,
   });
+  const outAmount = quote.quote.output.amount;
+  const decimals = DECIMALS[tokenOutSymbol] ?? 18;
   console.log("routing:", quote.routing);
-  console.log("amountOut:", quote.quote.amountOut);
+  console.log(`output: ${outAmount} base units (${ethers.formatUnits(outAmount, decimals)} ${tokenOutSymbol})`);
+  console.log("minimum output:", quote.quote.output.minimumAmount ?? "n/a");
   console.log("gasFeeUSD:", quote.quote.gasFeeUSD ?? "n/a");
+  console.log("slippage:", quote.quote.slippage ?? "n/a");
   console.log("route:", quote.quote.routeString ?? "n/a");
-  console.log("permitAmount:", quote.permitAmount ?? "n/a");
   console.log("RESULT: CLASSIC route available on Sepolia:", quote.routing === "CLASSIC");
 }
 

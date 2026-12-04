@@ -140,7 +140,9 @@ export async function runIntent(opts: {
     to: tx.to,
     valueWei: tx.value,
     slippageBps: opts.slippageBps ?? 50,
-    permitAmount: typeof quote.permitAmount === "string" ? quote.permitAmount : undefined,
+    // The client forces permitAmount EXACT on every quote request; the API
+    // response does not echo the field back (verified live 4 Dec 2026).
+    permitAmount: "EXACT",
   };
   entry.checks = evaluatePolicy(policy, intent, { spentTodayUsd: spentToday });
   if (!allPassed(entry.checks)) {

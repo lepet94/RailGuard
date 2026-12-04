@@ -46,23 +46,13 @@ export function loadConfig(): RailGuardConfig {
     rpcUrl: opt("SEPOLIA_RPC_URL", "https://ethereum-sepolia-rpc.publicnode.com"),
     chainId: Number(opt("CHAIN_ID", String(CHAIN_ID_SEPOLIA))),
     agentPrivateKey: req("AGENT_PRIVATE_KEY"),
-    // The Uniswap key may be absent: quote/swap then fail loudly, everything
-    // else (policy engine, simulation, audit) still runs. Never invent a key.
+    // The Uniswap key may be absent from env: the client then calls the API
+    // through the Secure Vault bridge instead of direct fetch. Never invent
+    // a key, and never write the vault key into env or a file.
     uniswapApiKey: process.env.UNISWAP_API_KEY ?? null,
     agentEnsName: process.env.AGENT_ENS_NAME ?? null,
     policyMaxTxUsd: Number(opt("POLICY_MAX_TX_USD", "50")),
     policyDailyCapUsd: Number(opt("POLICY_DAILY_CAP_USD", "200")),
     auditDir: opt("AUDIT_DIR", "./audit-logs"),
   };
-}
-
-export function uniswapApiKeyOrThrow(cfg: RailGuardConfig): string {
-  if (!cfg.uniswapApiKey) {
-    throw new Error(
-      "UNISWAP_API_KEY is not set. The key is held in the Secure Vault — " +
-        "provide it via .env (UNISWAP_API_KEY=...) to run quote/swap. " +
-        "Never paste it into chat."
-    );
-  }
-  return cfg.uniswapApiKey;
 }
