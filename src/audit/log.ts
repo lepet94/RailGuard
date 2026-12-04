@@ -47,6 +47,14 @@ export function humanSummary(e: AuditEntry): string {
 export async function writeAuditEntry(dir: string, entry: AuditEntry): Promise<string> {
   await fs.mkdir(dir, { recursive: true });
   const file = join(dir, `${entry.id}.json`);
-  await fs.writeFile(file, JSON.stringify(entry, null, 2) + "\n", "utf8");
+  // Simulation results carry bigint gas estimates — serialize them as
+  // strings instead of crashing the audit write (found live 4 Dec 2026:
+  // the first executed swap's audit entry was lost to this).
+  const json = JSON.stringify(
+    entry,
+    (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value),
+    2
+  );
+  await fs.writeFile(file, json + "\n", "utf8");
   return file;
 }
