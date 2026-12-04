@@ -21,10 +21,14 @@ import { defaultPolicy } from "../policy/engine.js";
  * (0xfb3cE5D01e0f33f41DbB39035dB9745962F1f968 and 0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547),
  * so register() would revert inside BaseRegistrar.register (onlyController), and the
  * documented legacy controller answers no known makeCommitment() signature.
- * Registering through ENSv2 instead would not help this codebase yet: v2 names live in the
- * v2 registry and are invisible to ethers' v1-registry resolution used by readPolicyFromEns().
- * This script therefore stops at preflight on Sepolia (exit code 2, no gas spent) and runs
- * end-to-end on any network where a v1 controller is authorized (e.g. mainnet).
+ * Registration on Sepolia therefore happens through ENSv2 (sepolia.app.ens.domains),
+ * driven by Cecep in the browser. That is no longer a dead end for the policy reader:
+ * src/policy/ens.ts reads Sepolia names through the ENSv2 Universal Resolver
+ * (ENSIP-10 findResolver/resolve against the v2 registry hierarchy), so a v2-registered
+ * railguard.eth with the records below IS readable by readPolicyFromEns(). Verify with
+ * `npm run ens:check`. This script stops at preflight on Sepolia (exit code 2, no gas
+ * spent) and runs end-to-end on any network where a v1 controller is authorized
+ * (e.g. mainnet).
  * Set ENS_REGISTER_DRY_RUN=1 to stop after preflight even when registration is possible.
  */
 
@@ -91,8 +95,9 @@ async function main(): Promise<void> {
     console.error(
       [
         "BLOCKED: the legacy ENS registrar controller is not authorized on the Sepolia base registrar.",
-        "Sepolia has migrated to ENSv2; .eth registration there happens via sepolia.app.ens.domains,",
-        "and v2 names are not visible to this project's v1-registry policy reader (src/policy/ens.ts).",
+        "Sepolia has migrated to ENSv2; .eth registration there happens via sepolia.app.ens.domains.",
+        "The policy reader (src/policy/ens.ts) reads v2 names through the ENSv2 Universal Resolver,",
+        "so once the name is registered with its text records, verify with `npm run ens:check`.",
         "No transaction was sent. See the header comment of this file for the full diagnosis.",
       ].join("\n"),
     );
